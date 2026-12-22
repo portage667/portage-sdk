@@ -53,9 +53,10 @@ export function planDeploy(opts: {
     "Bind quarantine to the adapter (set_adapter / setAdapter) — one-time",
     mode === "lock"
       ? "Verify the adapter address in the identity registry (it must hold regulated tokens)"
-      : "Grant the adapter mint (and burn) rights on the regulated token",
-    "Wire peers with planWirePeers on both chains",
+      : "Grant the adapter the operator role that may mint and burn the regulated token",
+    "Set the endpoint delegate (set_delegate / setDelegate) that will manage DVN settings",
     "Configure DVNs (recommend ≥2 required) — see buildUlnConfig and docs/threat-model.md",
+    "Wire peers with planWirePeers on both chains (this opens the path, so do it last)",
   ];
 
   if (opts.chain === "stellar") {

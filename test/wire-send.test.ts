@@ -28,7 +28,8 @@ describe("message + stellar peer encoding", () => {
       remotePeer: peer,
       dstEid: EID.sepolia,
     });
-    expect(plan.stellarInvokeHint).toMatch(/set_peer/);
+    // The Stellar CLI rejects a 0x prefix on bytes arguments.
+    expect(plan.stellarInvokeHint).toMatch(/set_peer --eid 40161 --peer [0-9a-f]{64}$/);
     expect(peer).toMatch(/^0x[0-9a-f]{64}$/);
   });
 });

@@ -1,5 +1,13 @@
 import { encodeFunctionData, type Hex } from "viem";
-import { AddressKind, type AddressKindValue, encodeMessage, type PortageMessage } from "./message.js";
+import {
+  AddressKind,
+  type AddressKindValue,
+  bytes32ToEvmAddress,
+  encodeMessage,
+  stellarAddressToBytes32,
+  type PortageMessage,
+} from "./message.js";
+import { isStellarEid } from "./config.js";
 import { precheckSend, type IdentityLookup, type PrecheckResult, type SimulateFn } from "./precheck.js";
 
 /** Minimal ABI for PortageAdapter.send on EVM. */
@@ -56,26 +64,25 @@ export async function prepareSend(
     simulate?: SimulateFn;
   },
 ): Promise<PreparedSend> {
+  assertRecipient(params);
   const precheck = await precheckSend({
     sender: params.sender,
     registry: opts.registry,
     simulate: opts.simulate,
   });
 
+  const origin =
+    opts.chain === "evm"
+      ? { kind: AddressKind.Raw as AddressKindValue, bytes32: padSender(params.sender) }
+      : stellarAddressToBytes32(params.sender);
   const messageFields: PortageMessage = {
     recipientKind: params.recipientKind,
-    senderKind: opts.chain === "evm" ? AddressKind.Raw : AddressKind.StellarAccount,
+    senderKind: origin.kind,
     recipient: params.recipient,
     amount: params.amount,
-    sender: "0x" + "00".repeat(32), // filled on-chain; placeholder for local encode checks
+    sender: origin.bytes32,
   };
-  const message = encodeMessage({
-    ...messageFields,
-    sender:
-      opts.chain === "evm"
-        ? padSender(params.sender)
-        : messageFields.sender,
-  });
+  const message = encodeMessage(messageFields);
 
   if (!precheck.ok) {
     return { precheck, message };
@@ -108,17 +115,37 @@ export async function prepareSend(
     stellarInvokeHint: [
       "stellar contract invoke",
       `--id ${opts.adapter}`,
-      "--source-account $STELLAR_SECRET_ENV",
+      "--source-account <identity>",
       "-- send",
       `--from ${params.sender}`,
       `--dst_eid ${params.dstEid}`,
       `--recipient_kind ${params.recipientKind}`,
-      `--recipient ${params.recipient}`,
+      `--recipient ${strip0x(params.recipient)}`,
       `--amount ${params.amount}`,
       `--min_amount ${minAmount}`,
-      `--options ${options}`,
+      `--options "${strip0x(options)}"`,
     ].join(" "),
   };
+}
+
+/**
+ * A recipient the destination cannot represent is quarantined on arrival and has to be refunded, so
+ * reject the mistakes that are visible before sending.
+ */
+function assertRecipient(params: SendParams): void {
+  const raw = params.recipientKind === AddressKind.Raw;
+  if (isStellarEid(params.dstEid) && raw) {
+    throw new Error("a Stellar destination needs a StellarAccount or StellarContract recipient");
+  }
+  if (raw) {
+    const evm = bytes32ToEvmAddress(params.recipient);
+    if (/^0x0{40}$/.test(evm)) throw new Error("recipient is the zero address");
+  }
+}
+
+/** The Stellar CLI takes bytes as hex without a 0x prefix. */
+function strip0x(hex: string): string {
+  return hex.startsWith("0x") ? hex.slice(2) : hex;
 }
 
 function padSender(evmAddress: string): string {

@@ -2,11 +2,14 @@
 export type MessageState =
   | "INFLIGHT"
   | "CONFIRMING"
-  | "VERIFIED"
   | "DELIVERED"
   | "PAYLOAD_STORED"
   | "BLOCKED"
   | "FAILED"
+  | "APPLICATION_BURNED"
+  | "APPLICATION_SKIPPED"
+  | "UNRESOLVABLE_COMMAND"
+  | "MALFORMED_COMMAND"
   | "UNKNOWN";
 
 export interface MessageStatus {
@@ -29,19 +32,23 @@ export interface StatusOptions {
   fetch?: FetchLike;
 }
 
+/** Status names documented in the LayerZero Scan OpenAPI schema (`status.name`). */
 const KNOWN: MessageState[] = [
   "INFLIGHT",
   "CONFIRMING",
-  "VERIFIED",
   "DELIVERED",
   "PAYLOAD_STORED",
   "BLOCKED",
   "FAILED",
+  "APPLICATION_BURNED",
+  "APPLICATION_SKIPPED",
+  "UNRESOLVABLE_COMMAND",
+  "MALFORMED_COMMAND",
 ];
 
-/** Terminal states: no further progress without intervention. */
+/** Terminal states: no further progress without intervention. Unrecognised names keep polling. */
 export function isTerminal(state: MessageState): boolean {
-  return state === "DELIVERED" || state === "FAILED" || state === "BLOCKED" || state === "PAYLOAD_STORED";
+  return state !== "INFLIGHT" && state !== "CONFIRMING" && state !== "UNKNOWN";
 }
 
 /**

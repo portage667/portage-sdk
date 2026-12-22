@@ -10,6 +10,11 @@ export const EID = {
   ethereum: 30101,
 } as const;
 
+/** True for the LayerZero endpoint ids of Stellar mainnet and testnet. */
+export function isStellarEid(eid: number): boolean {
+  return eid === EID.stellarMainnet || eid === EID.stellarTestnet;
+}
+
 export type NetworkName = "stellar-testnet" | "sepolia" | "custom";
 
 export interface PeerConfig {

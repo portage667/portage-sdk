@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AddressKind,
   decodeMessage,
+  bytesToHex,
   encodeMessage,
   evmAddressToBytes32,
   bytes32ToEvmAddress,
@@ -19,6 +20,25 @@ describe("Portage message codec", () => {
     const raw = encodeMessage(m);
     expect(raw.length).toBe(83);
     expect(decodeMessage(raw)).toEqual(m);
+  });
+
+  // The same bytes are asserted in portage-contracts (Rust `message_golden_vector` and Solidity
+  // `test_message_goldenVector`), so a layout change in any implementation fails all three.
+  it("matches the golden vector shared with the contracts", () => {
+    const golden =
+      "010100" +
+      "aa".repeat(32) +
+      "000000000000000000000000000f4240" +
+      "000000000000000000000000" +
+      "11".repeat(20);
+    const raw = encodeMessage({
+      recipientKind: AddressKind.StellarAccount,
+      senderKind: AddressKind.Raw,
+      recipient: "0x" + "aa".repeat(32),
+      amount: 1_000_000n,
+      sender: evmAddressToBytes32("0x1111111111111111111111111111111111111111"),
+    });
+    expect(bytesToHex(raw)).toBe(golden);
   });
 
   it("rejects zero amount", () => {

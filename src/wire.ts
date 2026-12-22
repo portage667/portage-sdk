@@ -62,7 +62,8 @@ export function planWirePeers(cfg: PeerConfig & { localChain: "stellar" | "evm" 
       `--id ${cfg.localAdapter}`,
       "-- set_peer",
       `--eid ${cfg.dstEid}`,
-      `--peer ${peer}`,
+      // The Stellar CLI takes bytes as hex without a 0x prefix.
+      `--peer ${peer.slice(2)}`,
     ].join(" "),
   };
 }

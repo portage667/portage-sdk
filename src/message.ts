@@ -6,7 +6,8 @@ export type AddressKindValue = (typeof AddressKind)[keyof typeof AddressKind];
 
 export const MESSAGE_VERSION = 1;
 export const MESSAGE_MIN_LENGTH = 83;
-const MAX_U128 = (1n << 128n) - 1n;
+/** Soroban amounts are i128, so a larger value could not be delivered on Stellar. */
+const MAX_AMOUNT = (1n << 127n) - 1n;
 
 export interface PortageMessage {
   recipientKind: AddressKindValue;
@@ -30,7 +31,7 @@ function assertBytes32(hex: string, name: string): string {
 
 /** Encode a version 1 message. Matches stellar/.../message.rs and evm/src/PortageMessage.sol. */
 export function encodeMessage(m: PortageMessage): Uint8Array {
-  if (m.amount <= 0n || m.amount > MAX_U128) throw new Error("amount out of range (1..2^128-1)");
+  if (m.amount <= 0n || m.amount > MAX_AMOUNT) throw new Error("amount out of range (1..2^127-1)");
   const recipient = assertBytes32(m.recipient, "recipient");
   const sender = assertBytes32(m.sender, "sender");
   const amountHex = m.amount.toString(16).padStart(32, "0");

@@ -1,4 +1,4 @@
-export { EID, type NetworkName, type PeerConfig, type PortageConfig } from "./config.js";
+export { EID, isStellarEid, type NetworkName, type PeerConfig, type PortageConfig } from "./config.js";
 export {
   AddressKind,
   MESSAGE_VERSION,
@@ -14,6 +14,7 @@ export {
   type AddressKindValue,
   type PortageMessage,
 } from "./message.js";
+export { lzReceiveOptions } from "./options.js";
 export { buildUlnConfig, encodeUlnConfig, type UlnConfig, type UlnConfigInput } from "./dvn.js";
 export {
   getMessageStatus,

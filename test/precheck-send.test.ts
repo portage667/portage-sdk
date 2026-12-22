@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { AddressKind, evmAddressToBytes32 } from "../src/message.js";
+import { Keypair } from "@stellar/stellar-sdk";
+import { decodeFunctionData } from "viem";
+import { AddressKind, decodeMessage, evmAddressToBytes32, stellarAddressToBytes32 } from "../src/message.js";
 import { MemoryRegistry } from "../src/precheck.js";
-import { prepareSend } from "../src/send.js";
+import { EVM_SEND_ABI, prepareSend } from "../src/send.js";
 import { planWirePeers, evmAdapterAsPeer } from "../src/wire.js";
 import { buildUlnConfig } from "../src/dvn.js";
 import { getMessageStatus, isTerminal } from "../src/status.js";
 import { planDeploy } from "../src/deploy.js";
 import { EID } from "../src/config.js";
+import { lzReceiveOptions } from "../src/options.js";
 
 describe("precheck and prepareSend", () => {
   it("blocks unverified senders", async () => {
@@ -47,10 +50,40 @@ describe("precheck and prepareSend", () => {
     );
     expect(prepared.precheck.ok).toBe(true);
     expect(prepared.evmCalldata?.startsWith("0x")).toBe(true);
+    const decoded = decodeFunctionData({ abi: EVM_SEND_ABI, data: prepared.evmCalldata! });
+    expect(decoded.functionName).toBe("send");
+    expect(decoded.args?.[0]).toBe(EID.stellarTestnet);
+    expect(decoded.args?.[3]).toBe(50n);
+    expect(decoded.args?.[4]).toBe(50n); // minAmount defaults to amount
+    expect(decoded.args?.[6]).toBe(sender); // refund address defaults to the sender
+  });
+
+  it("encodes the real Stellar sender into the message for refunds", async () => {
+    const sender = Keypair.random().publicKey();
+    const registry = new MemoryRegistry();
+    registry.setVerified(sender, true);
+    const prepared = await prepareSend(
+      {
+        sender,
+        dstEid: EID.sepolia,
+        recipientKind: AddressKind.Raw,
+        recipient: evmAddressToBytes32("0x2222222222222222222222222222222222222222"),
+        amount: 7n,
+      },
+      { chain: "stellar", adapter: "CPLACEHOLDER", registry },
+    );
+    expect(prepared.precheck.ok).toBe(true);
+    expect(prepared.stellarInvokeHint).toMatch(/-- send --from G/);
+    // The Stellar CLI rejects a 0x prefix on bytes arguments.
+    expect(prepared.stellarInvokeHint).not.toMatch(/0x/);
+    expect(prepared.stellarInvokeHint).toMatch(/--options ""$/);
+    const m = decodeMessage(prepared.message);
+    expect(m.senderKind).toBe(AddressKind.StellarAccount);
+    expect(m.sender).toBe(stellarAddressToBytes32(sender).bytes32);
   });
 
   it("surfaces compliance simulation failures", async () => {
-    const sender = "0x1111111111111111111111111111111111111111";
+    const sender = Keypair.random().publicKey();
     const registry = new MemoryRegistry();
     registry.setVerified(sender, true);
     const prepared = await prepareSend(
@@ -70,6 +103,33 @@ describe("precheck and prepareSend", () => {
     );
     expect(prepared.precheck.ok).toBe(false);
     if (!prepared.precheck.ok) expect(prepared.precheck.reason).toBe("compliance_rejected");
+  });
+});
+
+describe("recipient checks", () => {
+  const sender = "0x1111111111111111111111111111111111111111";
+  const base = { sender, amount: 1n };
+  const registry = new MemoryRegistry();
+  registry.setVerified(sender, true);
+  const opts = { chain: "evm" as const, adapter: "0x3333333333333333333333333333333333333333", registry };
+
+  it.each([
+    ["an EVM recipient on Stellar", EID.stellarTestnet, evmAddressToBytes32(sender), /Stellar destination/],
+    ["a raw value that is not an EVM address", EID.sepolia, "0x" + "aa".repeat(32), /not a left-padded/],
+    ["the zero address", EID.sepolia, "0x" + "00".repeat(32), /zero address/],
+  ])("rejects %s", async (_name, dstEid, recipient, message) => {
+    const p = prepareSend({ ...base, dstEid, recipientKind: AddressKind.Raw, recipient }, opts);
+    await expect(p).rejects.toThrow(message);
+  });
+});
+
+describe("lzReceiveOptions", () => {
+  it("matches LayerZero's documented encoding for 200000 gas", () => {
+    expect(lzReceiveOptions(200_000)).toBe("0x00030100110100000000000000000000000000030d40");
+  });
+
+  it("rejects a zero gas limit", () => {
+    expect(() => lzReceiveOptions(0)).toThrow(/out of range/);
   });
 });
 
@@ -105,6 +165,9 @@ describe("status tracking", () => {
     expect(s.state).toBe("INFLIGHT");
     expect(isTerminal("DELIVERED")).toBe(true);
     expect(isTerminal("INFLIGHT")).toBe(false);
+    expect(isTerminal("CONFIRMING")).toBe(false);
+    expect(isTerminal("APPLICATION_BURNED")).toBe(true);
+    expect(isTerminal("UNKNOWN")).toBe(false);
   });
 
   it("parses a delivered scan payload", async () => {
