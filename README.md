@@ -29,25 +29,26 @@ Requires Node 22.12 or later.
 
 ```ts
 import {
-  AddressKind,
   EID,
   MemoryRegistry,
-  evmAddressToBytes32,
-  prepareSend,
   getMessageStatus,
-  planWirePeers,
+  lzReceiveOptions,
+  prepareSend,
+  stellarAddressToBytes32,
 } from "@portage667/portage-sdk";
 
 const registry = new MemoryRegistry();
 registry.setVerified("0x1111111111111111111111111111111111111111", true);
 
+const to = stellarAddressToBytes32("GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7");
 const prepared = await prepareSend(
   {
     sender: "0x1111111111111111111111111111111111111111",
     dstEid: EID.stellarTestnet,
-    recipientKind: AddressKind.Raw,
-    recipient: evmAddressToBytes32("0x2222222222222222222222222222222222222222"),
+    recipientKind: to.kind,
+    recipient: to.bytes32,
     amount: 1_000n,
+    options: lzReceiveOptions(200_000), // execution gas on the destination
   },
   {
     chain: "evm",
@@ -61,7 +62,8 @@ if (prepared.precheck.ok) {
   // submit prepared.evmCalldata via your wallet / cast
 }
 
-// After a real LayerZero send:
+// After a real LayerZero send, poll LayerZero Scan with the message GUID:
+const guid = "0x..."; // returned by the adapter's send
 await getMessageStatus(guid, { network: "testnet" });
 ```
 
@@ -76,6 +78,7 @@ See [examples/stellar-to-sepolia.ts](examples/stellar-to-sepolia.ts) and
 | `precheckSend` / `MemoryRegistry` | Identity + optional simulation gate |
 | `prepareSend` | Pre-check + EVM calldata or Stellar CLI hint |
 | `planWirePeers` / `evmAdapterAsPeer` / `stellarContractAsPeer` | Peer wiring |
+| `lzReceiveOptions` | LayerZero type 3 execution options |
 | `buildUlnConfig` / `encodeUlnConfig` | DVN / ULN config helpers |
 | `planDeploy` | Deployment checklist |
 | `getMessageStatus` / `waitForDelivery` / `withRetry` | LayerZero Scan tracking |
@@ -103,14 +106,44 @@ Secrets are never accepted as library arguments; read them from env vars you nam
 | Node | ≥ 22.12 |
 | `@stellar/stellar-sdk` | 17.5.0 |
 | `viem` | 2.58.10 |
-| Contracts | portage-contracts 0.1.x message layout |
+| Contracts | portage-contracts message version 1 |
+
+## Current limitations
+
+* The SDK returns calldata and command hints; it does not sign or submit transactions.
+* The Stellar pre-check runs the `simulate` function you pass in. A built-in live Soroban
+  simulation helper and on-chain registry lookups are open [Wave issues](docs/wave-issues.md).
+* Status polling is verified against the documented LayerZero Scan response shape and one live
+  read of the public mainnet API. A Portage transfer between two live chains has not been tracked yet.
+
+## Documentation
+
+The `docs/` folder is published as a GitBook site (`.gitbook.yaml`, `docs/SUMMARY.md`).
+
+## Related projects
+
+[LayerZero Scan](https://docs.layerzero.network/v2/tools/layerzeroscan/api) is the public status API
+this SDK reads. [`@stellar/stellar-sdk`](https://www.npmjs.com/package/@stellar/stellar-sdk) and
+[viem](https://viem.sh) are the underlying clients.
 
 ## Security
 
 Unaudited MVP. Cross-chain trust assumptions live in the contracts threat model. Never commit
 `.env` files. Testnet only. See [SECURITY.md](SECURITY.md).
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), the open tasks in
+[docs/wave-issues.md](docs/wave-issues.md) and [CHANGELOG.md](CHANGELOG.md).
+
+## Maintainer
+
+[@portage667](https://github.com/portage667)
+
+## Contributors
+
+[![Contributors](https://contrib.rocks/image?repo=portage667/portage-sdk)](https://github.com/portage667/portage-sdk/graphs/contributors)
+
 ## License
 
-Apache-2.0. See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). Wave backlog:
-[docs/ISSUES.md](docs/ISSUES.md).
+[Apache-2.0](LICENSE)
