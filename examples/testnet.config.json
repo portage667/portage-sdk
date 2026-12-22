@@ -1,0 +1,31 @@
+{
+  "stellar": {
+    "network": "testnet",
+    "rpcUrl": "https://soroban-testnet.stellar.org",
+    "networkPassphrase": "Test SDF Network ; September 2015",
+    "eid": 40600,
+    "adapter": "C_REPLACE_STELLAR_ADAPTER",
+    "quarantine": "C_REPLACE_STELLAR_QUARANTINE",
+    "token": "C_REPLACE_SEP57_TOKEN",
+    "registry": "C_REPLACE_IDENTITY_REGISTRY",
+    "endpoint": "C_REPLACE_LAYERZERO_ENDPOINT",
+    "mode": "lock"
+  },
+  "evm": {
+    "network": "sepolia",
+    "rpcUrl": "https://rpc.sepolia.org",
+    "chainId": 11155111,
+    "eid": 40161,
+    "adapter": "0xReplaceEvmAdapter0000000000000000000000",
+    "quarantine": "0xReplaceEvmQuarantine000000000000000000",
+    "token": "0xReplaceErc3643Token0000000000000000000",
+    "registry": "0xReplaceIdentityRegistry00000000000000",
+    "endpoint": "0xReplaceLayerZeroEndpointV2Sepolia00000",
+    "mode": "lock"
+  },
+  "notes": {
+    "stellarEid": "https://docs.layerzero.network/v2/deployments/chains/stellar-testnet",
+    "sepoliaEid": "LayerZero Sepolia EID 40161",
+    "secrets": "Set STELLAR_SECRET and EVM_PRIVATE_KEY in the environment; never commit them."
+  }
+}
