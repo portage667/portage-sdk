@@ -24,12 +24,11 @@ for a **Stellar testnet ↔ Sepolia** path.
 | Real `send` across chains | LayerZero V2 endpoints on both chains, DVNs, executor |
 | Scan delivery tracking | A real message GUID + LayerZero Scan testnet API |
 
-The Stellar and EVM adapters in `portage-contracts` are tested against **mocks** of the LayerZero
-endpoint. Align the Stellar `Endpoint` trait and the EVM OApp hooks with LayerZero's published
-contracts before expecting a mainnet-grade path (see `portage-contracts/docs/design.md`).
+The adapters in `portage-contracts` implement LayerZero's receiver interfaces and are tested against
+mock endpoints with the same functions (see `portage-contracts/docs/design.md`).
 
 ```sh
 cp .env.example .env   # fill names only; never commit secrets
 npm ci
-npx tsx examples/stellar-to-sepolia.ts
+npm run example
 ```

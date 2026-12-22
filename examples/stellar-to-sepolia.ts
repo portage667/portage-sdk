@@ -13,19 +13,19 @@
  *
  * Fill env vars from `.env.example`. Never put secrets in this file.
  *
- * Run: `npx tsx examples/stellar-to-sepolia.ts`
+ * Run: `npm run example`
  */
 
 import {
-  AddressKind,
   EID,
   MemoryRegistry,
   buildUlnConfig,
-  evmAddressToBytes32,
   getMessageStatus,
+  lzReceiveOptions,
   planDeploy,
   planWirePeers,
   prepareSend,
+  stellarAddressToBytes32,
   stellarContractAsPeer,
 } from "../src/index.js";
 
@@ -33,7 +33,7 @@ async function main(): Promise<void> {
   const stellarAdapter = process.env.PORTAGE_STELLAR_ADAPTER ?? "CPLACEHOLDER_STELLAR_ADAPTER";
   const evmAdapter = process.env.PORTAGE_EVM_ADAPTER ?? "0x5555555555555555555555555555555555555555";
   const sender = process.env.PORTAGE_SENDER ?? "0x1111111111111111111111111111111111111111";
-  const recipient = process.env.PORTAGE_RECIPIENT ?? "0x2222222222222222222222222222222222222222";
+  const recipient = process.env.PORTAGE_RECIPIENT ?? "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7";
 
   console.log("=== Deploy checklist (Stellar lock mode) ===");
   console.log(
@@ -75,13 +75,15 @@ async function main(): Promise<void> {
   console.log("\n=== Pre-check + prepare send (EVM → Stellar eid) ===");
   const registry = new MemoryRegistry();
   registry.setVerified(sender, true);
+  const to = stellarAddressToBytes32(recipient);
   const prepared = await prepareSend(
     {
       sender,
       dstEid: EID.stellarTestnet,
-      recipientKind: AddressKind.Raw,
-      recipient: evmAddressToBytes32(recipient),
+      recipientKind: to.kind,
+      recipient: to.bytes32,
       amount: 1_000_000n,
+      options: lzReceiveOptions(200_000),
     },
     {
       chain: "evm",
